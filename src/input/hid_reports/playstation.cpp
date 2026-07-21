@@ -3697,7 +3697,13 @@ SK_HID_PlayStationDevice::write_output_report (bool force)
             const uint32_t crc =
              crc32 (0x0, bt_data, 75);
 
-            memcpy (                                &bt_data [75], &crc, 4);
+            memcpy (&bt_data [75], &crc, 4);
+
+            // Bluetooth writes are always 78 bytes, but the report buffer is
+            //   sized from the device's HID caps and may be smaller.
+            if (pDevice->output_report.size () < 78)
+                pDevice->output_report.resize (  78);
+
             memcpy (pDevice->output_report.data (), &bt_data [ 1],      78);
           }
 
@@ -4131,7 +4137,13 @@ SK_HID_PlayStationDevice::write_output_report (bool force)
             const uint32_t crc =
              crc32 (0x0, bt_data, 75);
 
-            memcpy (                                &bt_data [75], &crc, 4);
+            memcpy (&bt_data [75], &crc, 4);
+
+            // Bluetooth writes are always 78 bytes, but the report buffer is
+            //   sized from the device's HID caps and may be smaller.
+            if (pDevice->output_report.size () < 78)
+                pDevice->output_report.resize (  78);
+
             memcpy (pDevice->output_report.data (), &bt_data [ 1],      78);
           }
 

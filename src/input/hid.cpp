@@ -2057,24 +2057,35 @@ GetOverlappedResultEx_Detour (HANDLE       hFile,
 
         if (dev_allowed)
         {
-          if (*lpNumberOfBytesTransferred != 0)
+          const DWORD dwTransferred =
+            *lpNumberOfBytesTransferred;
+
+          // Cache the completed I/O only if it belongs to a request tracked
+          //   from ReadFile (...) and its size is sane for a HID input report;
+          //     untracked completions on this handle (i.e. I/O SK never saw
+          //       begin) would otherwise grow the cache unbounded.
+          if ( dwTransferred > 0    &&
+               dwTransferred < 4096 && // ReadFile_Detour's fast-path bounds
+               overlapped_request.lpBuffer              != nullptr &&
+               overlapped_request.dwNumberOfBytesToRead >= dwTransferred )
           {
-            if (overlapped_request.lpBuffer != nullptr)
-              hid_file->filterHidInput (report_id, *lpNumberOfBytesTransferred, overlapped_request.lpBuffer);
+            hid_file->filterHidInput (report_id, dwTransferred, overlapped_request.lpBuffer);
 
             auto& cached_report =
               hid_file->_cachedInputReportsByReportId [report_id];
 
-            if (cached_report.size () < *lpNumberOfBytesTransferred && *lpNumberOfBytesTransferred > 0)
-                cached_report.resize (  *lpNumberOfBytesTransferred);
+            // Fixed capacity so that resize (...) below never reallocates
+            //   the report data while another thread may be reading it.
+            if (cached_report.capacity () < 4096)
+                cached_report.reserve  (   4096);
 
-            if (overlapped_request.lpBuffer != nullptr && cached_report.size () >= *lpNumberOfBytesTransferred)
+            if (cached_report.size () < dwTransferred)
+                cached_report.resize (  dwTransferred);
+
+            if (((uint8_t *)overlapped_request.lpBuffer)[0] == 0x0 ||
+                ((uint8_t *)overlapped_request.lpBuffer)[0] == report_id)
             {
-              if (((uint8_t *)overlapped_request.lpBuffer)[0] == 0x0 ||
-                  ((uint8_t *)overlapped_request.lpBuffer)[0] == report_id)
-              {
-                SK_UNTRUSTED_memcpy (cached_report.data (), overlapped_request.lpBuffer, *lpNumberOfBytesTransferred);
-              }
+              SK_UNTRUSTED_memcpy (cached_report.data (), overlapped_request.lpBuffer, dwTransferred);
             }
           }
 
@@ -2234,24 +2245,35 @@ GetOverlappedResult_Detour (HANDLE       hFile,
 
         if (dev_allowed)
         {
-          if (*lpNumberOfBytesTransferred != 0)
+          const DWORD dwTransferred =
+            *lpNumberOfBytesTransferred;
+
+          // Cache the completed I/O only if it belongs to a request tracked
+          //   from ReadFile (...) and its size is sane for a HID input report;
+          //     untracked completions on this handle (i.e. I/O SK never saw
+          //       begin) would otherwise grow the cache unbounded.
+          if ( dwTransferred > 0    &&
+               dwTransferred < 4096 && // ReadFile_Detour's fast-path bounds
+               overlapped_request.lpBuffer              != nullptr &&
+               overlapped_request.dwNumberOfBytesToRead >= dwTransferred )
           {
-            if (overlapped_request.lpBuffer != nullptr)
-              hid_file->filterHidInput (report_id, *lpNumberOfBytesTransferred, overlapped_request.lpBuffer);
+            hid_file->filterHidInput (report_id, dwTransferred, overlapped_request.lpBuffer);
 
             auto& cached_report =
               hid_file->_cachedInputReportsByReportId [report_id];
 
-            if (cached_report.size () < *lpNumberOfBytesTransferred && *lpNumberOfBytesTransferred > 0)
-                cached_report.resize (  *lpNumberOfBytesTransferred);
+            // Fixed capacity so that resize (...) below never reallocates
+            //   the report data while another thread may be reading it.
+            if (cached_report.capacity () < 4096)
+                cached_report.reserve  (   4096);
 
-            if (overlapped_request.lpBuffer != nullptr && cached_report.size () >= *lpNumberOfBytesTransferred)
+            if (cached_report.size () < dwTransferred)
+                cached_report.resize (  dwTransferred);
+
+            if (((uint8_t *)overlapped_request.lpBuffer)[0] == 0x0 ||
+                ((uint8_t *)overlapped_request.lpBuffer)[0] == report_id)
             {
-              if (((uint8_t *)overlapped_request.lpBuffer)[0] == 0x0 ||
-                  ((uint8_t *)overlapped_request.lpBuffer)[0] == report_id)
-              {
-                SK_UNTRUSTED_memcpy (cached_report.data (), overlapped_request.lpBuffer, *lpNumberOfBytesTransferred);
-              }
+              SK_UNTRUSTED_memcpy (cached_report.data (), overlapped_request.lpBuffer, dwTransferred);
             }
           }
 
